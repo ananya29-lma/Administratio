@@ -176,6 +176,15 @@
   }
 }
 
+@utility student-records-table {
+  & .data-table tbody tr {
+    height: 52px;
+  }
+  & .data-table tbody td {
+    padding-block: 0.3rem;
+  }
+}
+
 @utility status-badge {
   display: inline-flex;
   align-items: center;
@@ -483,32 +492,32 @@
 }
 
 .skillai-slip-heading {
- text-align: right;
+  text-align: right;
 }
 
 .skillai-slip-heading h3 {
- margin: 4px 0 14px;
- font-size: 18px;
- font-weight: 800;
- letter-spacing: 0.5px;
+  margin: 4px 0 14px;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
 }
 
 .skillai-slip-heading p {
- color: #111827;
- font-size: 17px;
- font-weight: 700;
+  color: #111827;
+  font-size: 17px;
+  font-weight: 700;
 }
 
 .skillai-slip-heading p span {
- display: inline-block;
- color: #111827;
- border-bottom: 2px solid #ed7d2b;
- line-height: 1.25;
+  display: inline-block;
+  color: #111827;
+  border-bottom: 2px solid #ed7d2b;
+  line-height: 1.25;
 }
 
 .skillai-slip-heading p .skillai-slip-date-label {
- color: #ed7d2b;
- border-bottom: 0;
+  color: #ed7d2b;
+  border-bottom: 0;
 }
 
 .skillai-slip-table {
@@ -528,7 +537,7 @@
   font-size: 14px;
 }
 
- .skillai-slip-table th {
+.skillai-slip-table th {
   width: 31%;
   text-align: left;
   font-weight: 800;
@@ -616,81 +625,6 @@
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
-}
-
-.leave-status-tabs {
-  display: flex;
-  width: 100%;
-  height: auto;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 0;
-  background: transparent;
-}
-
-.leave-status-tabs .leave-status-tab {
-  display: inline-flex;
-  min-height: 36px;
-  align-items: center;
-  gap: 8px;
-  border-radius: 0;
-  padding: 4px 12px;
-  background: transparent;
-  box-shadow: none;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.6px;
-  text-transform: uppercase;
-}
-
-.leave-status-tabs .leave-status-tab[data-state="active"] {
-  background: transparent;
-  box-shadow: none;
-}
-
-.leave-status-count {
-  display: inline-grid;
-  width: 24px;
-  height: 24px;
-  flex: 0 0 24px;
-  place-items: center;
-  border-radius: 50%;
-  color: #fff;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0;
-}
-
-.leave-status-pending {
-  color: #6971c8;
-}
-
-.leave-status-pending .leave-status-count {
-  background: #6971c8;
-}
-
-.leave-status-approved {
-  color: #34a853;
-}
-
-.leave-status-approved .leave-status-count {
-  background: #34a853;
-}
-
-.leave-status-rejected {
-  color: #dc4c5c;
-}
-
-.leave-status-rejected .leave-status-count {
-  background: #dc4c5c;
-}
-
-.leave-status-all {
-  color: #4c8dff;
-}
-
-.leave-status-all .leave-status-count {
-  background: #4c8dff;
 }
 
 .status-leave-pending {
@@ -1917,8 +1851,13 @@
 }
 
 .es-ai-card-wide {
-  min-height: 230px;
-  padding: 20px 24px 17px;
+  min-height: 0;
+  padding: 17px 20px 16px;
+}
+
+.es-ai-card-wide .es-ai-body {
+  min-height: 0;
+  position: static;
 }
 
 .es-ai-card-wide .es-ai-message {
@@ -1927,9 +1866,33 @@
 }
 
 .es-ai-card-wide .es-ai-orb {
-  right: 10%;
+  top: 50%;
+  right: 4%;
   width: 140px;
   height: 140px;
+  transform: translateY(-50%);
+}
+
+.es-ai-card-wide .es-student-list {
+  width: calc(100% - 130px);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.es-ai-card-wide .es-student-list li {
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+}
+
+.es-ai-card-wide .es-student-copy {
+  min-width: 0;
+}
+
+.es-ai-card-wide .es-student-copy strong,
+.es-ai-card-wide .es-student-copy small {
+  overflow-wrap: anywhere;
 }
 
 .es-ai-department-card {
@@ -1965,6 +1928,22 @@
 
 .es-ai-department-card > div > div > div > span {
   color: var(--es-ai-accent);
+}
+
+.es-ai-prediction-details {
+  position: relative;
+}
+
+.es-ai-prediction-detail {
+  min-width: 0;
+}
+
+@media (min-width: 768px) {
+  .es-ai-prediction-detail-next,
+  .es-ai-prediction-detail-schedule {
+    border-left: 1px solid #ffffff30;
+    padding-left: 12px;
+  }
 }
 
 .es-ai-accent-progress {

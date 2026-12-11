@@ -89,8 +89,8 @@ export function AIPredictionCard({
         </div>
       </header>
 
-      <div className="mt-3 grid grid-cols-1 gap-3 min-[768px]:grid-cols-[1.4fr_0.9fr_1.15fr] min-[768px]:gap-x-2 min-[1280px]:mt-3 min-[1280px]:grid-cols-[1.55fr_0.9fr_1.15fr]">
-        <div className="min-w-0">
+      <div className="es-ai-prediction-details mt-3 grid grid-cols-1 gap-3 min-[768px]:grid-cols-[1.4fr_0.9fr_1.15fr] min-[768px]:gap-x-2 min-[1280px]:mt-3 min-[1280px]:grid-cols-[1.55fr_0.9fr_1.15fr]">
+        <div className="es-ai-prediction-detail es-ai-prediction-detail-current min-w-0">
           <p className="text-xs text-[#64748B]">Current Module</p>
           <p className="truncate text-sm font-semibold leading-5">{currentModule}</p>
           <div className="mt-1 flex items-center gap-2">
@@ -109,7 +109,7 @@ export function AIPredictionCard({
           </p>
         </div>
 
-        <div className="min-w-0">
+        <div className="es-ai-prediction-detail es-ai-prediction-detail-next min-w-0">
           <p className="text-xs text-[#64748B]">Next Module</p>
           <p className="mt-1 flex items-center gap-1.5 text-sm font-semibold leading-5">
             <BookOpen className="es-ai-accent-icon h-4 w-4 shrink-0" strokeWidth={1.75} />
@@ -120,7 +120,7 @@ export function AIPredictionCard({
           </p>
         </div>
 
-        <div className="min-w-0">
+        <div className="es-ai-prediction-detail es-ai-prediction-detail-schedule min-w-0">
           <p className="text-xs text-[#64748B]">Suggested Next Batch Schedule</p>
           <p className="mt-1 flex items-center gap-1.5 text-sm font-semibold leading-5">
             <CalendarDays className="es-ai-accent-icon h-4 w-4 shrink-0" strokeWidth={1.75} />

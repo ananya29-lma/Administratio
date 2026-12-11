@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   ClipboardCheck,
   FileCheck2,
+  FolderOpen,
   GraduationCap,
   LayoutDashboard,
   LogOut,
@@ -21,11 +22,12 @@ import { cn } from "@/lib/utils";
 import { RibbonFolderIcon } from "@/components/app/RibbonFolderIcon";
 
 type NavigationTarget =
-  "/" | "/batches" | "/exam-requests" | "/attendance" | "/leave" | "/certificates";
+  "/" | "/batches" | "/exam-requests" | "/attendance" | "/leave" | "/records" | "/certificates";
 type NavigationItem = { to?: NavigationTarget; label: string; icon: LucideIcon };
 
 const PRIMARY_NAV: NavigationItem[] = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard },
+  { to: "/records", label: "Generate Admission", icon: FolderOpen },
   { to: "/batches", label: "Batch Allocation", icon: CalendarClock },
   { to: "/attendance", label: "Academic Information", icon: CalendarCheck },
   { to: "/exam-requests", label: "Examination", icon: ClipboardCheck },

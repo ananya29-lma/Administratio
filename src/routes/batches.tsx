@@ -1344,11 +1344,10 @@ function Batches() {
             </p>
           </div>
           <Button asChild variant="outline">
-            <Link to="/faculty-leave-requests">Leave Requests</Link>
+            <Link to="/faculty-leave-requests">Requests</Link>
           </Button>
         </div>
       </div>
-      <UrgentClassesPredictionCard className="es-ai-card-wide" />
       <Panel className="overflow-hidden">
         <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Course categories">
           {SCHEDULE_CATEGORIES.map((category) => {
@@ -1393,8 +1392,8 @@ function Batches() {
             );
           })}
         </div>
-        {prediction ? (
-          <div className="mb-4">
+        <div className="mb-4 grid grid-cols-1 items-stretch gap-4 md:grid-cols-2">
+          {prediction ? (
             <AIPredictionCard
               department={scheduleCategory}
               currentModule={prediction.currentModule}
@@ -1407,13 +1406,14 @@ function Batches() {
               batchPattern={batchPattern}
               status={prediction.status}
             />
-          </div>
-        ) : (
-          <div className="mb-4 rounded-[14px] border border-[#A7E8D0] bg-[#E8F8F2] p-4 text-sm text-[#64748B]">
-            Insufficient data to generate a reliable prediction for {scheduleCategory}. An active
-            course batch with planned weekly sessions is required.
-          </div>
-        )}
+          ) : (
+            <div className="flex items-center rounded-[14px] border border-[#A7E8D0] bg-[#E8F8F2] p-4 text-sm text-[#64748B]">
+              Insufficient data to generate a reliable prediction for {scheduleCategory}. An active
+              course batch with planned weekly sessions is required.
+            </div>
+          )}
+          <UrgentClassesPredictionCard className="es-ai-card-wide" />
+        </div>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-sm font-semibold">{weekLabel}</p>

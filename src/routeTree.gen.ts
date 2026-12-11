@@ -21,7 +21,6 @@ import { Route as FeesRouteImport } from './routes/fees'
 import { Route as LeaveRouteImport } from './routes/leave'
 import { Route as RecordsRouteImport } from './routes/records'
 import { Route as RegistrationRouteImport } from './routes/registration'
-import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as StudentRecordsRouteImport } from './routes/student-records'
 
 const IndexRoute = IndexRouteImport.update({
@@ -84,11 +83,6 @@ const RegistrationRoute = RegistrationRouteImport.update({
   path: '/registration',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SettingsRoute = SettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const StudentRecordsRoute = StudentRecordsRouteImport.update({
   id: '/student-records',
   path: '/student-records',
@@ -108,7 +102,6 @@ export interface FileRoutesByFullPath {
   '/leave': typeof LeaveRoute
   '/records': typeof RecordsRoute
   '/registration': typeof RegistrationRoute
-  '/settings': typeof SettingsRoute
   '/student-records': typeof StudentRecordsRoute
 }
 export interface FileRoutesByTo {
@@ -124,7 +117,6 @@ export interface FileRoutesByTo {
   '/leave': typeof LeaveRoute
   '/records': typeof RecordsRoute
   '/registration': typeof RegistrationRoute
-  '/settings': typeof SettingsRoute
   '/student-records': typeof StudentRecordsRoute
 }
 export interface FileRoutesById {
@@ -141,7 +133,6 @@ export interface FileRoutesById {
   '/leave': typeof LeaveRoute
   '/records': typeof RecordsRoute
   '/registration': typeof RegistrationRoute
-  '/settings': typeof SettingsRoute
   '/student-records': typeof StudentRecordsRoute
 }
 export interface FileRouteTypes {
@@ -159,7 +150,6 @@ export interface FileRouteTypes {
     | '/leave'
     | '/records'
     | '/registration'
-    | '/settings'
     | '/student-records'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -175,7 +165,6 @@ export interface FileRouteTypes {
     | '/leave'
     | '/records'
     | '/registration'
-    | '/settings'
     | '/student-records'
   id:
     | '__root__'
@@ -191,7 +180,6 @@ export interface FileRouteTypes {
     | '/leave'
     | '/records'
     | '/registration'
-    | '/settings'
     | '/student-records'
   fileRoutesById: FileRoutesById
 }
@@ -208,7 +196,6 @@ export interface RootRouteChildren {
   LeaveRoute: typeof LeaveRoute
   RecordsRoute: typeof RecordsRoute
   RegistrationRoute: typeof RegistrationRoute
-  SettingsRoute: typeof SettingsRoute
   StudentRecordsRoute: typeof StudentRecordsRoute
 }
 
@@ -298,13 +285,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RegistrationRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/settings': {
-      id: '/settings'
-      path: '/settings'
-      fullPath: '/settings'
-      preLoaderRoute: typeof SettingsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/student-records': {
       id: '/student-records'
       path: '/student-records'
@@ -328,7 +308,6 @@ const rootRouteChildren: RootRouteChildren = {
   LeaveRoute: LeaveRoute,
   RecordsRoute: RecordsRoute,
   RegistrationRoute: RegistrationRoute,
-  SettingsRoute: SettingsRoute,
   StudentRecordsRoute: StudentRecordsRoute,
 }
 export const routeTree = rootRouteImport

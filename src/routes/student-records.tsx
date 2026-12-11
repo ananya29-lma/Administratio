@@ -1,30 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import {
-  ArrowLeft,
-  CalendarDays,
-  Check,
-  KeyRound,
-  Link2,
-  LockKeyhole,
-  Send,
-  Upload,
-} from "lucide-react";
+import { Check, KeyRound, Link2, LockKeyhole, Send, Upload, X } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { Calendar } from "@/components/ui/calendar";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { DataTable, PageHeader } from "@/components/app/kit";
+import { DataTable } from "@/components/app/kit";
 import { useStore } from "@/lib/store";
 import { courseCategoryName, feeStatus, type Row } from "@/lib/mock";
 import { fmtDate, fmtINR } from "@/lib/format";
-import { studentIdForRecord } from "@/lib/student-records";
+import { hasMatchingSavedStudentRecord, studentIdForRecord } from "@/lib/student-records";
 import { pageHead } from "@/lib/seo";
-import { cn } from "@/lib/utils";
-import { emailDraftHref, instituteVisitDraft } from "@/lib/email";
+import { emailDraftHref } from "@/lib/email";
 import { studentDemoPassword, studentLmsUserIdPreview } from "@/lib/administration";
 
 export const Route = createFileRoute("/student-records")({
@@ -34,12 +21,6 @@ export const Route = createFileRoute("/student-records")({
 
 function localDateString(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-}
-
-function dateFromLocalDateString(value: string) {
-  const [year, month, day] = value.split("-").map(Number);
-  if (!year || !month || !day) return undefined;
-  return new Date(year, month - 1, day);
 }
 
 function makeDemoQrPattern(seed: string): boolean[][] {
@@ -69,42 +50,62 @@ function makeDemoQrPattern(seed: string): boolean[][] {
   return matrix;
 }
 
-function StudentRecords() {
+export function StudentRecords({
+  embedded = false,
+  admissionsToGenerate = [],
+}: {
+  embedded?: boolean;
+  admissionsToGenerate?: Row[];
+} = {}) {
   const { data, saveCommittedStudentRecord, settings } = useStore();
   const [profile, setProfile] = useState<Row | null>(null);
   const [credentialsOpen, setCredentialsOpen] = useState(false);
   const [credentialSentKeys, setCredentialSentKeys] = useState<Set<string>>(() => new Set());
   const agreementInput = useRef<HTMLInputElement>(null);
-  const [visitDate, setVisitDate] = useState("");
-  const [visitTime, setVisitTime] = useState("10:00");
-  const [visitDatePickerOpen, setVisitDatePickerOpen] = useState(false);
 
   const rows = useMemo<Row[]>(
     () =>
-      data.students.map((student, index) => {
-        const admission = data.admissions.find((record) => record.regNo === student.regNo);
-        const committedRecord = data.committedStudents.find(
-          (record) =>
-            record.admissionNumber === admission?.appNo ||
-            record.applicationNumber === student.regNo ||
-            record.studentId === student.studentId,
-        );
-        return {
-          ...student,
-          ...(admission ?? {}),
-          ...(committedRecord ?? {}),
-          appNo: admission?.appNo,
-          admissionNo: committedRecord?.admissionNumber ?? admission?.admissionNo,
-          regNo: committedRecord?.applicationNumber ?? student.regNo,
-          balance:
-            committedRecord?.balance ??
-            (admission ? admission.fee - admission.discount - admission.paid : null),
-          admissionStatus: admission?.status ?? "Not admitted",
-          committedRecord,
-          serialNo: index + 1,
-        };
-      }),
-    [data.students, data.admissions, data.committedStudents],
+      data.students
+        .map((student, index) => {
+          const admission = data.admissions.find((record) => record.regNo === student.regNo);
+          const committedRecord = data.committedStudents.find((record) =>
+            hasMatchingSavedStudentRecord(
+              {
+                regNo: student.regNo,
+                appNo: admission?.appNo,
+                admissionNo: admission?.admissionNo,
+                studentId: student.studentId,
+              },
+              [record],
+            ),
+          );
+          return {
+            ...student,
+            ...(admission ?? {}),
+            ...(committedRecord ?? {}),
+            appNo: admission?.appNo,
+            admissionNo:
+              committedRecord?.admissionNumber ??
+              committedRecord?.admissionNo ??
+              admission?.admissionNo,
+            regNo: committedRecord?.applicationNumber ?? student.regNo,
+            balance:
+              committedRecord?.balance ??
+              (admission ? admission.fee - admission.discount - admission.paid : null),
+            admissionStatus: admission?.status ?? "Not admitted",
+            committedRecord,
+            serialNo: index + 1,
+          };
+        })
+        .filter(
+          (student) =>
+            !embedded ||
+            !admissionsToGenerate.some((admission) =>
+              hasMatchingSavedStudentRecord(student, [admission]),
+            ),
+        )
+        .map((student, index) => ({ ...student, serialNo: index + 1 })),
+    [data.students, data.admissions, data.committedStudents, embedded, admissionsToGenerate],
   );
 
   const selectedStudent = profile
@@ -143,14 +144,6 @@ function StudentRecords() {
       selectedRecordKey,
   );
   const demoQrPattern = useMemo(() => makeDemoQrPattern(selectedRecordKey), [selectedRecordKey]);
-  useEffect(() => {
-    setVisitDate(String(studentProfile?.instituteVisitDate ?? ""));
-    setVisitTime(String(studentProfile?.instituteVisitTime ?? "10:00"));
-  }, [
-    studentProfile?.regNo,
-    studentProfile?.instituteVisitDate,
-    studentProfile?.instituteVisitTime,
-  ]);
   const initials =
     studentProfile?.name
       ?.split(/\s+/)
@@ -190,8 +183,6 @@ function StudentRecords() {
         ["Total Course Fees", showMoney(studentProfile.fee)],
       ] as [string, unknown][])
     : [];
-  const committedAt = selectedStudent?.committedRecord?.committedAt;
-  const visitStatus = String(studentProfile?.instituteVisitStatus ?? "Not Invited");
   const agreementStatus = String(studentProfile?.agreementStatus ?? "Pending");
   const handbookStatus = String(studentProfile?.handbookStatus ?? "Pending");
   const updateInstituteWorkflowFor = (
@@ -236,36 +227,6 @@ function StudentRecords() {
     return updateInstituteWorkflowFor(selectedStudent, updates, successMessage);
   };
 
-  const scheduleInstituteVisit = () => {
-    if (!selectedStudent || !studentProfile || !visitDate || !visitTime) return;
-    const saved = updateInstituteWorkflow(
-      {
-        instituteVisitStatus: "Visit Scheduled",
-        instituteVisitDate: visitDate,
-        instituteVisitTime: visitTime,
-      },
-      "Institute visit date and time saved",
-    );
-    if (!saved) return;
-
-    const draft = instituteVisitDraft(
-      {
-        name: String(studentProfile.name ?? ""),
-        email: String(studentProfile.email ?? ""),
-      },
-      fmtDate(visitDate),
-      visitTime,
-      settings.institution,
-      settings.address,
-    );
-    if (!draft.href) {
-      toast.error("Visit scheduled, but no registered email is available for this student.");
-      return;
-    }
-
-    toast.success("Email draft opened; send it from your email app to notify the student.");
-    window.location.href = draft.href;
-  };
   const openCredentialEmailDraft = () => {
     if (!studentProfile) return;
     const email = String(studentProfile.email ?? "").trim();
@@ -347,17 +308,15 @@ function StudentRecords() {
     reader.readAsDataURL(file);
   };
 
+  if (!embedded) return null;
+
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Student Records"
-        description="Find student profiles and view their committed records."
-      />
+    <div className="student-records-table min-w-0">
       <DataTable
         rows={rows}
         searchKeys={["name", "applicationNumber", "regNo", "admissionNumber", "appNo"]}
         pagination={false}
-        onRowClick={(row) => {
+        onRowDoubleClick={(row) => {
           setProfile(row);
         }}
         columns={[
@@ -369,12 +328,19 @@ function StudentRecords() {
           {
             key: "admissionNo",
             label: "Admission Number",
-            render: (row) => (
-              <span className="font-mono text-xs">
-                {row.admissionNo ??
-                  (row.appNo ? String(row.appNo).replace(/^APP(?=-)/, "ADM") : "Not provided")}
-              </span>
-            ),
+            render: (row) => {
+              const admissionNumber = row.admissionNo ?? row.admissionNumber;
+              const applicationNumber =
+                row.appNo ?? row.applicationNumber ?? row.regNo ?? row.studentId;
+              return (
+                <span className="font-mono text-xs">
+                  {admissionNumber ??
+                    (applicationNumber
+                      ? String(applicationNumber).replace(/^APP(?=-)/, "ADM")
+                      : "Not provided")}
+                </span>
+              );
+            },
           },
           {
             key: "name",
@@ -389,40 +355,34 @@ function StudentRecords() {
           { key: "course", label: "Course", render: (row) => courseCategoryName(row.course) },
           {
             key: "instituteVisitDate",
-            label: "Visit Date & Time",
+            label: "Visit",
             sortable: false,
-            render: (row) =>
-              row.instituteVisitDate ? (
+            render: (row) => {
+              const committedAt =
+                typeof row.committedAt === "string" ? new Date(row.committedAt) : undefined;
+              const fallbackDate =
+                committedAt && Number.isFinite(committedAt.getTime())
+                  ? committedAt.toISOString().slice(0, 10)
+                  : undefined;
+              const visitDate = row.instituteVisitDate || fallbackDate;
+              const visitTime =
+                row.instituteVisitTime ||
+                (committedAt && Number.isFinite(committedAt.getTime())
+                  ? committedAt.toLocaleTimeString(undefined, {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })
+                  : "Time not set");
+
+              return visitDate ? (
                 <div>
-                  <p>{showDate(row.instituteVisitDate)}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {String(row.instituteVisitTime || "Time not set")}
-                  </p>
+                  <p className="leading-4">{showDate(visitDate)}</p>
+                  <p className="text-xs leading-4 text-muted-foreground">{String(visitTime)}</p>
                 </div>
               ) : (
                 <span className="text-muted-foreground">-</span>
-              ),
-          },
-          {
-            key: "actions",
-            label: "Actions",
-            sortable: false,
-            render: (row) => (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={row.agreementStatus !== "Signed" || row.handbookStatus !== "Issued"}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  setProfile(row);
-                  setCredentialsOpen(true);
-                }}
-              >
-                <KeyRound className="h-4 w-4" />
-                Generate Credentials
-              </Button>
-            ),
+              );
+            },
           },
         ]}
       />
@@ -437,11 +397,11 @@ function StudentRecords() {
       >
         <DialogContent
           hideClose
-          className="fixed inset-0 left-0 top-0 h-dvh w-screen max-w-none translate-x-0 translate-y-0 gap-0 overflow-y-auto rounded-none border-0 p-4 shadow-none sm:rounded-none sm:p-6"
+          className="max-h-[calc(100dvh-2rem)] max-w-[calc(100%-1rem)] gap-2 overflow-y-auto p-3 sm:min-h-[360px] sm:max-w-4xl sm:p-4"
         >
           {studentProfile && (
             <>
-              <div className="flex items-start gap-4">
+              <div className="flex items-start gap-3">
                 <DialogHeader className="min-w-0 flex-1">
                   <DialogTitle>{studentProfile.name || "Student Profile"}</DialogTitle>
                   {credentialSentKeys.has(selectedRecordKey) && (
@@ -454,146 +414,89 @@ function StudentRecords() {
                 </DialogHeader>
                 <Button
                   type="button"
-                  variant="outline"
-                  size="sm"
-                  className="ml-auto shrink-0"
+                  variant="ghost"
+                  size="icon"
+                  className="ml-auto h-8 w-8 shrink-0"
+                  aria-label="Close student profile"
                   onClick={() => setProfile(null)}
                 >
-                  <ArrowLeft className="h-4 w-4" />
-                  Back to List
+                  <X className="h-4 w-4" />
                 </Button>
               </div>
-              <div className="grid gap-6 border-t pt-4 md:grid-cols-[240px_minmax(0,1fr)]">
-                <div className="flex flex-col items-center gap-3 md:items-start">
-                  <Avatar className="h-64 w-56 rounded-xl">
-                    <AvatarFallback className="rounded-xl text-4xl font-semibold">
+              <div className="grid gap-3 border-t pt-2 md:grid-cols-[200px_minmax(0,1fr)]">
+                <div className="flex flex-col items-center gap-1 md:items-start">
+                  <Avatar className="h-40 w-full rounded-xl">
+                    <AvatarFallback className="rounded-xl text-3xl font-semibold">
                       {initials}
                     </AvatarFallback>
                   </Avatar>
-                  <p className="text-sm font-semibold">{studentProfile.name || "Not provided"}</p>
-                  <input
-                    ref={agreementInput}
-                    type="file"
-                    accept="application/pdf,image/*"
-                    className="hidden"
-                    aria-label="Upload student agreement"
-                    onChange={(event) => {
-                      uploadAgreement(event.currentTarget.files?.[0]);
-                      event.currentTarget.value = "";
-                    }}
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => agreementInput.current?.click()}
-                  >
-                    <Upload className="mr-2 h-4 w-4" />
-                    Upload Agreement
-                  </Button>
-                  <div className="grid w-full gap-3">
-                    <div className="space-y-2">
-                      <p className="text-xs font-medium text-muted-foreground">Visit date</p>
-                      <Popover open={visitDatePickerOpen} onOpenChange={setVisitDatePickerOpen}>
-                        <PopoverTrigger asChild>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            aria-label="Choose institute visit date"
-                            className={cn(
-                              "w-full justify-start text-left font-normal",
-                              !visitDate && "text-muted-foreground",
-                            )}
-                          >
-                            <CalendarDays className="mr-2 h-4 w-4" />
-                            {visitDate
-                              ? new Intl.DateTimeFormat(undefined, {
-                                  dateStyle: "long",
-                                }).format(dateFromLocalDateString(visitDate))
-                              : "Choose a date"}
-                          </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0" align="start">
-                          <Calendar
-                            mode="single"
-                            selected={dateFromLocalDateString(visitDate)}
-                            onSelect={(date) => {
-                              if (date) setVisitDate(localDateString(date));
-                              setVisitDatePickerOpen(false);
-                            }}
-                            initialFocus
-                          />
-                        </PopoverContent>
-                      </Popover>
-                      <div className="space-y-2">
-                        <label
-                          htmlFor="institute-visit-time"
-                          className="text-xs font-medium text-muted-foreground"
-                        >
-                          Visit time
-                        </label>
-                        <Input
-                          id="institute-visit-time"
-                          type="time"
-                          value={visitTime}
-                          onChange={(event) => setVisitTime(event.currentTarget.value)}
-                        />
-                      </div>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        disabled={
-                          !visitDate || !visitTime || ["Visited", "Completed"].includes(visitStatus)
-                        }
-                        onClick={scheduleInstituteVisit}
-                      >
-                        <CalendarDays className="mr-1.5 h-4 w-4" />
-                        Schedule &amp; Send Email
-                      </Button>
-                    </div>
-                  </div>
-                  {committedAt && (
-                    <p className="text-xs text-muted-foreground">
-                      Saved {new Date(committedAt).toLocaleString()}
-                    </p>
-                  )}
                 </div>
-                <section className="grid content-start grid-cols-1 gap-x-6 sm:grid-cols-2">
+                <section className="grid content-start grid-cols-1 gap-x-3 lg:grid-cols-2">
                   {fields.map(([label, value]) => (
-                    <div key={label} className="border-b py-3">
-                      <p className="text-xs text-muted-foreground">{label}</p>
-                      <p className="mt-1 whitespace-pre-wrap text-sm font-semibold text-foreground">
+                    <div
+                      key={label}
+                      className={`border-b py-1 ${label === "Qualification" ? "self-start" : ""}`}
+                    >
+                      <p className="text-[11px] leading-4 text-muted-foreground">{label}</p>
+                      <p className="whitespace-pre-wrap text-xs font-semibold leading-4 text-foreground">
                         {String(value)}
                       </p>
                     </div>
                   ))}
                 </section>
               </div>
-              <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="w-56"
-                    disabled={agreementStatus === "Signed" && handbookStatus === "Issued"}
-                    onClick={() =>
-                      updateInstituteWorkflow(
-                        {
-                          agreementStatus: "Signed",
-                          agreementSignedDate:
-                            studentProfile.agreementSignedDate || localDateString(),
-                          handbookStatus: "Issued",
-                          handbookIssuedDate:
-                            studentProfile.handbookIssuedDate || localDateString(),
-                        },
-                        "Agreement signed and handbook issued",
-                      )
-                    }
-                  >
-                    <Check className="h-4 w-4" />
-                    Agreement &amp; Handbook
-                  </Button>
-                </div>
+              <div className="flex flex-wrap justify-end gap-2 border-t pt-2">
+                <input
+                  ref={agreementInput}
+                  type="file"
+                  accept="application/pdf,image/*"
+                  className="hidden"
+                  aria-label="Upload student agreement"
+                  onChange={(event) => {
+                    uploadAgreement(event.currentTarget.files?.[0]);
+                    event.currentTarget.value = "";
+                  }}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={agreementStatus !== "Signed" || handbookStatus !== "Issued"}
+                  onClick={() => setCredentialsOpen(true)}
+                >
+                  <KeyRound className="h-4 w-4" />
+                  Generate Credentials
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => agreementInput.current?.click()}
+                >
+                  <Upload className="mr-2 h-4 w-4" />
+                  Upload Agreement
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={agreementStatus === "Signed" && handbookStatus === "Issued"}
+                  onClick={() =>
+                    updateInstituteWorkflow(
+                      {
+                        agreementStatus: "Signed",
+                        agreementSignedDate:
+                          studentProfile.agreementSignedDate || localDateString(),
+                        handbookStatus: "Issued",
+                        handbookIssuedDate: studentProfile.handbookIssuedDate || localDateString(),
+                      },
+                      "Agreement signed and handbook issued",
+                    )
+                  }
+                >
+                  <Check className="h-4 w-4" />
+                  Agreement &amp; Handbook
+                </Button>
               </div>
             </>
           )}
@@ -604,25 +507,28 @@ function StudentRecords() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <KeyRound className="h-5 w-5 text-primary" />
-              Student LMS Credentials
+              Student Credentials
             </DialogTitle>
             <p className="text-sm text-muted-foreground">
               {studentProfile?.name || "Selected student"}
             </p>
           </DialogHeader>
-          <div className="space-y-4">
-            <div className="rounded-lg border p-4">
-              <p className="text-xs text-muted-foreground">LMS User ID</p>
-              <p className="mt-1 font-mono text-sm font-semibold">
-                {lmsUserIdPreview ?? "Cannot create preview: name or admission year is missing"}
-              </p>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="flex items-start gap-3 rounded-lg border p-3">
-                <KeyRound className="mt-0.5 h-4 w-4 text-muted-foreground" />
-                <div>
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <div className="flex min-w-0 items-start gap-2 rounded-lg border p-2">
+                <KeyRound className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+                <div className="min-w-0">
+                  <p className="text-xs text-muted-foreground">User ID</p>
+                  <p className="break-all font-mono text-xs font-semibold">
+                    {lmsUserIdPreview ?? "Cannot create preview: name or admission year is missing"}
+                  </p>
+                </div>
+              </div>
+              <div className="flex min-w-0 items-start gap-2 rounded-lg border p-2">
+                <KeyRound className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+                <div className="min-w-0">
                   <p className="text-xs text-muted-foreground">Student ID</p>
-                  <p className="font-mono text-sm font-semibold">
+                  <p className="break-all font-mono text-xs font-semibold">
                     {studentProfile
                       ? studentIdForRecord(studentProfile, settings.prefixes.student) ||
                         "Not available"
@@ -630,51 +536,26 @@ function StudentRecords() {
                   </p>
                 </div>
               </div>
-              <div className="flex items-start gap-3 rounded-lg border p-3">
-                <LockKeyhole className="mt-0.5 h-4 w-4 text-muted-foreground" />
-                <div>
+              <div className="flex min-w-0 items-start gap-2 rounded-lg border p-2">
+                <LockKeyhole className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+                <div className="min-w-0">
                   <p className="text-xs text-muted-foreground">Password</p>
-                  <p className="break-all text-sm font-semibold">
+                  <p className="break-all text-xs font-semibold">
                     {demoPassword ?? "Example unavailable (not valid)"}
                   </p>
                 </div>
               </div>
-              <div className="flex items-start gap-3 rounded-lg border p-3">
-                <Link2 className="mt-0.5 h-4 w-4 text-muted-foreground" />
-                <div>
-                  <p className="text-xs text-muted-foreground">LMS login link</p>
-                  <p className="break-all text-sm font-semibold">
+              <div className="flex min-w-0 items-start gap-2 rounded-lg border p-2">
+                <Link2 className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+                <div className="min-w-0">
+                  <p className="text-xs text-muted-foreground">Link</p>
+                  <p className="break-all text-xs font-semibold">
                     https://lms.students.study/login
                   </p>
                 </div>
               </div>
-              <div className="flex items-start gap-3 rounded-lg border p-3">
-                <div className="shrink-0 rounded bg-white p-1 text-slate-950">
-                  <svg
-                    viewBox="0 0 21 21"
-                    className="h-16 w-16"
-                    role="img"
-                    aria-label="Random example QR-style pattern, not scannable"
-                    shapeRendering="crispEdges"
-                  >
-                    <rect width="21" height="21" fill="white" />
-                    {demoQrPattern.flatMap((row, y) =>
-                      row.flatMap((isDark, x) =>
-                        isDark ? (
-                          <rect key={`${x}-${y}`} x={x} y={y} width="1" height="1" fill="black" />
-                        ) : (
-                          []
-                        ),
-                      ),
-                    )}
-                  </svg>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground">QR code</p>
-                </div>
-              </div>
             </div>
-            <div className="flex flex-wrap justify-end gap-2 border-t pt-4">
+            <div className="flex flex-wrap justify-end gap-2 border-t pt-3">
               <Button type="button" variant="outline" onClick={openCredentialEmailDraft}>
                 <Send className="h-4 w-4" />
                 Send Credentials

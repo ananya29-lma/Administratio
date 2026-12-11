@@ -1256,12 +1256,12 @@ export function DocSheet({
   );
 }
 
-export function KV({ items, cols = 2 }: { items: [string, ReactNode][]; cols?: 2 | 3 }) {
+export function KV({ items, cols = 2 }: { items: [string, ReactNode][]; cols?: 1 | 2 | 3 }) {
   return (
     <dl
       className={cn(
         "grid grid-cols-1 gap-x-6 gap-y-3 text-sm",
-        cols === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2",
+        cols === 3 ? "sm:grid-cols-3" : cols === 2 ? "sm:grid-cols-2" : "",
       )}
     >
       {items.map(([k, v]) => (

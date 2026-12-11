@@ -3,7 +3,6 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { CalendarCheck, CheckCircle2, Clock, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   DataTable,
   FormDialog,
@@ -29,18 +28,14 @@ function Leave() {
   const lv = useCollection("leaves", "id");
   const { data, settings } = useStore();
   const picker = useStudentPicker(true);
-  const [tab, setTab] = useState("Pending");
   const [form, setForm] = useState<Row | null>(null);
 
   const leaveSummary = summarizeLeaveRequests(lv.rows);
-  const count = (s: string) => lv.rows.filter((r) => r.status === s).length;
-  const rows = (tab === "All" ? lv.rows : lv.rows.filter((r) => r.status === tab)).map(
-    (row, index) => ({
-      ...row,
-      studentId: studentIdForRegistration(row.regNo, data, settings.prefixes.student),
-      serialNo: index + 1,
-    }),
-  );
+  const rows = lv.rows.map((row, index) => ({
+    ...row,
+    studentId: studentIdForRegistration(row.regNo, data, settings.prefixes.student),
+    serialNo: index + 1,
+  }));
   const admissionNoFor = (regNo: unknown) =>
     data.admissions.find((admission) => admission.regNo === regNo)?.admissionNo ?? "—";
 
@@ -112,31 +107,18 @@ function Leave() {
           tone="red"
         />
       </div>
-      <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className="leave-status-tabs">
-          {[
-            { value: "Pending", label: "Pending", tone: "pending" },
-            { value: "Approved", label: "Approved", tone: "approved" },
-            { value: "Rejected", label: "Rejected", tone: "rejected" },
-            { value: "All", label: "All Requests", tone: "all" },
-          ].map(({ value, label, tone }) => (
-            <TabsTrigger
-              key={value}
-              value={value}
-              className={`leave-status-tab leave-status-${tone}`}
-            >
-              <span>{label}</span>
-              <span className="leave-status-count">
-                {value === "All" ? lv.rows.length : count(value)}
-              </span>
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
       <DataTable
         rows={rows}
         searchKeys={["id", "name", "regNo", "admissionNo", "reason", "rejoinedDate"]}
-        emptyText={`No ${tab === "All" ? "" : tab.toLowerCase() + " "}leave requests`}
+        filters={[
+          {
+            key: "status",
+            label: "Statuses",
+            options: ["Pending", "Approved", "Rejected", "All Requests"],
+            match: (row, value) => value === "All Requests" || row.status === value,
+          },
+        ]}
+        emptyText="No leave requests"
         columns={[
           { key: "serialNo", label: "Sl.No", sortable: false },
           {

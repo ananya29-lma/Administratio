@@ -25,6 +25,62 @@ export function withoutRemovedExamDemoRecords(records: Row[]): Row[] {
   return records.filter((record) => !isRemovedExamDemoRecord(record));
 }
 
+export function hasMatchingSavedStudentRecord(record: Row, savedRecords: Row[]): boolean {
+  const identifiers = new Set(
+    [
+      record.admissionNo,
+      record.admissionNumber,
+      record.appNo,
+      record.applicationNumber,
+      record.regNo,
+      record.studentId,
+    ]
+      .filter((value): value is string => typeof value === "string")
+      .map((value) => value.trim())
+      .filter(Boolean),
+  );
+  if (!identifiers.size) return false;
+
+  return savedRecords.some((savedRecord) =>
+    [
+      savedRecord.admissionNo,
+      savedRecord.admissionNumber,
+      savedRecord.appNo,
+      savedRecord.applicationNumber,
+      savedRecord.regNo,
+      savedRecord.studentId,
+    ].some((value) => typeof value === "string" && identifiers.has(value.trim())),
+  );
+}
+
+export function nextUniqueAdmissionNumber(
+  records: Row[],
+  prefix: string,
+  year: string | number,
+): string {
+  const prefixYear = `${prefix}-${year}`;
+  const existingNumbers = new Set(
+    records
+      .flatMap((record) => [record.admissionNo, record.admissionNumber])
+      .filter((value): value is string => typeof value === "string" && value.trim().length > 0),
+  );
+  const numberPattern = new RegExp(`^${prefixYear.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}-(\\d+)$`);
+  const highestNumber = records.reduce((highest, record) => {
+    const admissionNumber = record.admissionNumber ?? record.admissionNo;
+    if (typeof admissionNumber !== "string") return highest;
+    const match = numberPattern.exec(admissionNumber);
+    return match ? Math.max(highest, Number(match[1])) : highest;
+  }, 0);
+
+  let nextNumber = highestNumber + 1;
+  let candidate = `${prefixYear}-${String(nextNumber).padStart(4, "0")}`;
+  while (existingNumbers.has(candidate)) {
+    nextNumber += 1;
+    candidate = `${prefixYear}-${String(nextNumber).padStart(4, "0")}`;
+  }
+  return candidate;
+}
+
 export function studentIdForRecord(record: Row, studentPrefix = "STU"): string {
   const applicationNumber = String(record.applicationNumber ?? record.regNo ?? "").trim();
   const existingStudentId = String(record.studentId ?? "").trim();
@@ -83,18 +139,15 @@ export function readCommittedStudentRecords(storage: KeyValueStorage): Row[] {
 }
 
 export function upsertCommittedStudentRecord(records: Row[], record: Row): Row[] {
-  const admissionNumber = String(record.admissionNumber ?? "").trim();
-  const studentId = String(record.studentId ?? "").trim();
-  if (!admissionNumber && !studentId) {
+  if (
+    ![record.admissionNo, record.admissionNumber, record.studentId].some(
+      (value) => typeof value === "string" && value.trim(),
+    )
+  ) {
     throw new Error("An admission number or student ID is required to save a student record");
   }
 
-  const existingIndex = records.findIndex(
-    (item) =>
-      (admissionNumber && item.admissionNumber === admissionNumber) ||
-      (studentId && item.studentId === studentId) ||
-      (record.applicationNumber && item.applicationNumber === record.applicationNumber),
-  );
+  const existingIndex = records.findIndex((item) => hasMatchingSavedStudentRecord(record, [item]));
   if (existingIndex < 0) return [...records, record];
 
   return records.map((item, index) => (index === existingIndex ? { ...item, ...record } : item));

@@ -1,10 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { CalendarDays, CheckCircle2, Clock3, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { DataTable, KpiCard, KV, PageHeader, Panel } from "@/components/app/kit";
+import { DataTable, KV, PageHeader, Panel } from "@/components/app/kit";
 import { useCollection, useStore } from "@/lib/store";
-import { courseCategoryName, type Row } from "@/lib/mock";
+import { COURSE_OPTION_GROUPS, courseCategoryName, type Row } from "@/lib/mock";
 import { academicTopicTotal } from "@/lib/administration";
 import { fmtDate } from "@/lib/format";
 import { studentIdForRegistration } from "@/lib/student-records";
@@ -138,7 +137,6 @@ function Attendance() {
 
   const admissions = data.admissions;
   const batches = data.batches;
-  const [showAttendanceDashboard, setShowAttendanceDashboard] = useState(false);
   const students: Row[] = data.students.map((student, index) => {
     const admission = admissions.find((row) => row.regNo === student.regNo);
     const batch = batches.find(
@@ -162,15 +160,6 @@ function Attendance() {
         (row) => row.id === selectedStudent.batchId || row.name === selectedStudent.batch,
       )
     : undefined;
-  const selectedAttendance = selectedStudent
-    ? attendance.rows.filter(
-        (record) =>
-          record.regNo === selectedStudent.regNo &&
-          String(record.date).startsWith(`${yearFilter}-`) &&
-          (monthFilter === "all" ||
-            Number(String(record.date).slice(5, 7)) === Number(monthFilter)),
-      )
-    : [];
   const approvedLeaves = selectedStudent
     ? data.leaves.filter(
         (leave) => leave.regNo === selectedStudent.regNo && leave.status === "Approved",
@@ -331,8 +320,8 @@ function Attendance() {
             pageSize={Math.max(students.length, 1)}
             pagination={false}
             searchKeys={["name", "regNo", "admissionNo", "course", "batch", "mobile"]}
-            onRowClick={(student) => {
-              setShowAttendanceDashboard(false);
+            filters={[{ key: "course", label: "Courses", optionGroups: COURSE_OPTION_GROUPS }]}
+            onRowDoubleClick={(student) => {
               setSelectedRegNo(String(student.regNo));
             }}
             columns={[
@@ -344,19 +333,7 @@ function Attendance() {
               {
                 key: "name",
                 label: "Student Name",
-                render: (student) => (
-                  <Button
-                    type="button"
-                    variant="link"
-                    className="h-auto p-0 text-sm font-semibold"
-                    onClick={() => {
-                      setShowAttendanceDashboard(false);
-                      setSelectedRegNo(String(student.regNo));
-                    }}
-                  >
-                    {student.name}
-                  </Button>
-                ),
+                render: (student) => <span className="font-medium">{student.name}</span>,
               },
               {
                 key: "studentId",
@@ -388,289 +365,217 @@ function Attendance() {
       ) : (
         <div className="space-y-4">
           <PageHeader
-            title={
-              showAttendanceDashboard
-                ? `${selectedStudent.name} — Attendance Dashboard`
-                : selectedStudent.name
-            }
-            description={
-              showAttendanceDashboard
-                ? "Review this student's attendance summary and monthly records."
-                : "Student profile, topic-wise academic progress, and attendance."
-            }
+            title={selectedStudent.name}
+            description="Student profile, topic-wise academic progress, and attendance."
             actions={
-              <>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    if (showAttendanceDashboard) {
-                      setShowAttendanceDashboard(false);
-                    } else {
-                      setSelectedRegNo("");
-                    }
-                  }}
-                >
-                  {showAttendanceDashboard ? "Back to Student Details" : "Back to Students"}
-                </Button>
-              </>
+              <Button type="button" variant="outline" onClick={() => setSelectedRegNo("")}>
+                Back to Students
+              </Button>
             }
           />
-          {!showAttendanceDashboard && (
-            <>
-              <Panel title="Student Details">
-                <div
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`Open ${selectedStudent.name}'s attendance dashboard`}
-                  onClick={() => setShowAttendanceDashboard(true)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" || event.key === " ") {
-                      event.preventDefault();
-                      setShowAttendanceDashboard(true);
-                    }
-                  }}
-                  className="grid cursor-pointer gap-6 rounded-md outline-none transition-colors hover:bg-muted/30 focus-visible:ring-2 focus-visible:ring-ring md:grid-cols-[minmax(0,1fr)_10rem]"
-                >
-                  <KV
-                    items={[
-                      ["Student Name", selectedStudent.name],
-                      ["Phone Number", selectedStudent.mobile],
-                      ["Admission Number", admissionNo],
-                      ["Course", selectedStudent.course],
-                      ["Starting Date", fmtDate(selectedStudent.startDate)],
-                      [
-                        "Time & Days",
-                        selectedBatch
-                          ? `${selectedBatch.startTime}–${selectedBatch.endTime}, ${(selectedBatch.days ?? []).join(", ")}`
-                          : "Not Available",
-                      ],
-                      ["Qualification", selectedStudent.qualification],
-                      ["Name of Parents / Guardian", selectedStudent.guardian],
-                    ]}
-                  />
-                  <div className="flex flex-col gap-2">
-                    <span className="text-xs text-muted-foreground">Student Photo</span>
-                    <div
-                      aria-label={`Student initials: ${studentInitials}`}
-                      className="flex h-48 w-40 max-w-full items-center justify-center rounded-lg border bg-muted/20 text-3xl font-semibold text-muted-foreground"
-                    >
-                      {studentInitials}
-                    </div>
+          <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,2fr)]">
+            <Panel title="Student Details" className="min-w-0">
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="flex flex-col gap-2">
+                  <span className="text-xs text-muted-foreground">Student Photo</span>
+                  <div
+                    aria-label={`Student initials: ${studentInitials}`}
+                    className="flex h-32 w-28 max-w-full items-center justify-center rounded-lg border bg-muted/20 text-3xl font-semibold text-muted-foreground"
+                  >
+                    {studentInitials}
+                  </div>
+                  <div className="w-28">
+                    <p className="text-xs text-muted-foreground">Course</p>
+                    <p className="mt-0.5 break-words text-sm font-medium text-foreground">
+                      {selectedStudent.course}
+                    </p>
+                  </div>
+                  <div className="w-28">
+                    <p className="text-xs text-muted-foreground">Time &amp; Days</p>
+                    <p className="mt-0.5 break-words text-sm font-medium text-foreground">
+                      {selectedBatch
+                        ? `${selectedBatch.startTime}–${selectedBatch.endTime}, ${(selectedBatch.days ?? []).join(", ")}`
+                        : "Not Available"}
+                    </p>
                   </div>
                 </div>
-              </Panel>
-              <Panel title="Topic-wise Academic Progress">
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[960px] text-left text-sm">
-                    <thead>
-                      <tr className="border-b text-xs text-muted-foreground">
-                        {[
-                          "Sl. No",
-                          "Topic",
-                          "St. Date",
-                          "End Date",
-                          "Practical (/100)",
-                          "Theory (/100)",
-                          <>
-                            Viva (/10)
-                            <br />
-                            (Industrial)
-                          </>,
-                          <>
-                            Viva (/10)
-                            <br />
-                            (Technical)
-                          </>,
-                          "Project",
-                          "Total Mark",
-                        ].map((heading) => (
-                          <th key={heading} className="px-2 py-2 font-medium">
-                            {heading}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {selectedTopics.map((topic, index) => (
-                        <tr key={topic.id} className="border-b last:border-0">
-                          <td className="px-2 py-2">{index + 1}</td>
-                          <td className="px-2 py-2">{topic.topic}</td>
-                          <td className="px-2 py-2">{fmtDate(topic.startDate)}</td>
-                          <td className="px-2 py-2">{fmtDate(topic.endDate)}</td>
-                          <td className="px-2 py-2">{topic.practical ?? "—"}</td>
-                          <td className="px-2 py-2">{topic.theory ?? "—"}</td>
-                          <td className="px-2 py-2">{topic.industrialViva ?? "—"}</td>
-                          <td className="px-2 py-2">{topic.technicalViva ?? "—"}</td>
-                          <td className="px-2 py-2">{topic.project ?? "—"}</td>
-                          <td className="px-2 py-2">{topic.total ?? "—"}</td>
-                        </tr>
-                      ))}
-                      {!selectedTopics.length && (
-                        <tr>
-                          <td className="px-2 py-6 text-center text-muted-foreground" colSpan={10}>
-                            No academic topic records yet.
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                    <tfoot>
-                      <tr className="border-t font-semibold">
-                        <td className="px-2 py-2" colSpan={4}>
-                          Total
-                        </td>
-                        <td className="px-2 py-2">
-                          {selectedTopics.reduce(
-                            (sum, topic) => sum + Number(topic.practical ?? 0),
-                            0,
-                          )}
-                        </td>
-                        <td className="px-2 py-2">
-                          {selectedTopics.reduce(
-                            (sum, topic) => sum + Number(topic.theory ?? 0),
-                            0,
-                          )}
-                        </td>
-                        <td className="px-2 py-2">
-                          {selectedTopics.reduce(
-                            (sum, topic) => sum + Number(topic.industrialViva ?? 0),
-                            0,
-                          )}
-                        </td>
-                        <td className="px-2 py-2">
-                          {selectedTopics.reduce(
-                            (sum, topic) => sum + Number(topic.technicalViva ?? 0),
-                            0,
-                          )}
-                        </td>
-                        <td className="px-2 py-2">
-                          {selectedTopics.reduce(
-                            (sum, topic) => sum + Number(topic.project ?? 0),
-                            0,
-                          )}
-                        </td>
-                        <td className="px-2 py-2">
-                          {selectedTopics.reduce((sum, topic) => sum + Number(topic.total ?? 0), 0)}
-                        </td>
-                      </tr>
-                    </tfoot>
-                  </table>
-                </div>
-                <div className="mt-4 border-t pt-4">
-                  <KV
-                    items={[
-                      ["Completion Date", fmtDate(completion?.completionDate)],
-                      ["Head of Department Verification", "Not Available"],
-                    ]}
-                  />
-                </div>
-              </Panel>
-            </>
-          )}
-          {showAttendanceDashboard && (
-            <>
-              <div className="kpi-compact-grid grid grid-cols-2 gap-3 lg:grid-cols-4">
-                <KpiCard
-                  label="Total Present"
-                  value={attendanceSummary.P}
-                  icon={CheckCircle2}
-                  tone="green"
-                />
-                <KpiCard
-                  label="Total Late"
-                  value={attendanceSummary.L}
-                  icon={Clock3}
-                  tone="orange"
-                />
-                <KpiCard
-                  label="Total Absent"
-                  value={attendanceSummary.A}
-                  icon={XCircle}
-                  tone="red"
-                />
-                <KpiCard
-                  label="Total Holiday"
-                  value={attendanceSummary.H}
-                  icon={CalendarDays}
-                  tone="blue"
+                <KV
+                  cols={1}
+                  items={[
+                    ["Student Name", selectedStudent.name],
+                    ["Phone Number", selectedStudent.mobile],
+                    ["Admission Number", admissionNo],
+                    ["Starting Date", fmtDate(selectedStudent.startDate)],
+                    ["Qualification", selectedStudent.qualification],
+                    ["Name of Parents / Guardian", selectedStudent.guardian],
+                  ]}
                 />
               </div>
-              <Panel title="Attendance Status">
-                <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
-                  {Object.entries(STATUS_LABELS).map(([key, label]) => (
-                    <span key={key} className="inline-flex items-center gap-2">
-                      <span
-                        className={`inline-flex h-6 min-w-6 items-center justify-center rounded px-1 text-xs font-bold ${STATUS_STYLES[key]}`}
-                      >
-                        {key}
-                      </span>
-                      {key} = {label}
-                    </span>
-                  ))}
-                </div>
-                <p className="mt-3 text-xs text-muted-foreground">
-                  Attendance cells are view-only. Sundays appear as H for holidays, while approved
-                  leave is shown separately unless attendance has been recorded for that day.
-                  Unrecorded sample P/L/A/H statuses are illustrative and are not saved as
-                  attendance records.
-                </p>
-              </Panel>
-              <Panel title={`Month-wise Attendance · ${yearFilter}`}>
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[720px] border-collapse text-center text-xs">
-                    <thead>
-                      <tr>
-                        <th className="sticky left-0 z-10 border bg-background px-2 py-2 text-left">
-                          Monthly
+            </Panel>
+            <Panel title="Topic-wise Academic Progress" className="min-w-0">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[960px] text-left text-sm">
+                  <thead>
+                    <tr className="border-b text-xs text-muted-foreground">
+                      {[
+                        "Sl. No",
+                        "Topic",
+                        "St. Date",
+                        "End Date",
+                        "Practical (/100)",
+                        "Theory (/100)",
+                        <>
+                          Viva (/10)
+                          <br />
+                          (Industrial)
+                        </>,
+                        <>
+                          Viva (/10)
+                          <br />
+                          (Technical)
+                        </>,
+                        "Project",
+                        "Total Mark",
+                      ].map((heading) => (
+                        <th key={heading} className="px-2 py-2 font-medium">
+                          {heading}
                         </th>
-                        {Array.from({ length: 31 }, (_, index) => index + 1).map((day) => (
-                          <th key={day} className="border bg-muted/50 px-2 py-2">
-                            {day}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {visibleMonths.map((month) => (
-                        <tr key={month}>
-                          <th className="sticky left-0 z-10 border bg-background px-2 py-1 text-left font-medium">
-                            {MONTHS[month]}
-                          </th>
-                          {Array.from({ length: 31 }, (_, index) => index + 1).map((day) => {
-                            if (day > daysInMonth(month))
-                              return (
-                                <td key={day} className="border bg-muted/20" aria-hidden="true" />
-                              );
-                            const date = `${yearFilter}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-                            const records = recordsForDate(date);
-                            const statuses = statusesForDate(date);
-                            const status = statuses.join(" ");
-                            const title = attendanceTooltip(date);
-                            return (
-                              <td key={day} className="border p-0.5">
-                                <span
-                                  title={title}
-                                  aria-label={`${date}: ${title}`}
-                                  className={`inline-flex min-h-7 min-w-7 items-center justify-center rounded px-1 font-semibold ${status ? (STATUS_STYLES[statuses[0]] ?? "") : "text-muted-foreground"}`}
-                                >
-                                  {status}
-                                </span>
-                              </td>
-                            );
-                          })}
-                        </tr>
                       ))}
-                    </tbody>
-                  </table>
-                </div>
-                {!selectedAttendance.length && (
-                  <p className="mt-3 text-sm text-muted-foreground">
-                    No recorded attendance for this selection yet.
-                  </p>
-                )}
-              </Panel>
-            </>
-          )}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {selectedTopics.map((topic, index) => (
+                      <tr key={topic.id} className="border-b last:border-0">
+                        <td className="px-2 py-2">{index + 1}</td>
+                        <td className="px-2 py-2">{topic.topic}</td>
+                        <td className="px-2 py-2">{fmtDate(topic.startDate)}</td>
+                        <td className="px-2 py-2">{fmtDate(topic.endDate)}</td>
+                        <td className="px-2 py-2">{topic.practical ?? "—"}</td>
+                        <td className="px-2 py-2">{topic.theory ?? "—"}</td>
+                        <td className="px-2 py-2">{topic.industrialViva ?? "—"}</td>
+                        <td className="px-2 py-2">{topic.technicalViva ?? "—"}</td>
+                        <td className="px-2 py-2">{topic.project ?? "—"}</td>
+                        <td className="px-2 py-2">{topic.total ?? "—"}</td>
+                      </tr>
+                    ))}
+                    {!selectedTopics.length && (
+                      <tr>
+                        <td className="px-2 py-6 text-center text-muted-foreground" colSpan={10}>
+                          No academic topic records yet.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                  <tfoot>
+                    <tr className="border-t font-semibold">
+                      <td className="px-2 py-2" colSpan={4}>
+                        Total
+                      </td>
+                      <td className="px-2 py-2">
+                        {selectedTopics.reduce(
+                          (sum, topic) => sum + Number(topic.practical ?? 0),
+                          0,
+                        )}
+                      </td>
+                      <td className="px-2 py-2">
+                        {selectedTopics.reduce((sum, topic) => sum + Number(topic.theory ?? 0), 0)}
+                      </td>
+                      <td className="px-2 py-2">
+                        {selectedTopics.reduce(
+                          (sum, topic) => sum + Number(topic.industrialViva ?? 0),
+                          0,
+                        )}
+                      </td>
+                      <td className="px-2 py-2">
+                        {selectedTopics.reduce(
+                          (sum, topic) => sum + Number(topic.technicalViva ?? 0),
+                          0,
+                        )}
+                      </td>
+                      <td className="px-2 py-2">
+                        {selectedTopics.reduce((sum, topic) => sum + Number(topic.project ?? 0), 0)}
+                      </td>
+                      <td className="px-2 py-2">
+                        {selectedTopics.reduce((sum, topic) => sum + Number(topic.total ?? 0), 0)}
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+              <div className="mt-4 border-t pt-4">
+                <KV
+                  items={[
+                    ["Completion Date", fmtDate(completion?.completionDate)],
+                    ["Head of Department Verification", "Not Available"],
+                  ]}
+                />
+              </div>
+            </Panel>
+          </div>
+          <Panel
+            title={`Month-wise Attendance · ${yearFilter}`}
+            actions={
+              <div className="flex flex-wrap justify-end gap-x-4 gap-y-1 text-xs">
+                <span className="inline-flex items-center gap-2">
+                  <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" aria-hidden="true" />
+                  Present = {attendanceSummary.P}
+                </span>
+                <span className="inline-flex items-center gap-2">
+                  <span className="h-2.5 w-2.5 rounded-full bg-amber-500" aria-hidden="true" />
+                  Late = {attendanceSummary.L}
+                </span>
+                <span className="inline-flex items-center gap-2">
+                  <span className="h-2.5 w-2.5 rounded-full bg-red-500" aria-hidden="true" />
+                  Absent = {attendanceSummary.A}
+                </span>
+              </div>
+            }
+          >
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[720px] border-collapse text-center text-xs">
+                <thead>
+                  <tr>
+                    <th className="sticky left-0 z-10 border bg-background px-2 py-2 text-left">
+                      Monthly
+                    </th>
+                    {Array.from({ length: 31 }, (_, index) => index + 1).map((day) => (
+                      <th key={day} className="border bg-muted/50 px-2 py-2">
+                        {day}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleMonths.map((month) => (
+                    <tr key={month}>
+                      <th className="sticky left-0 z-10 border bg-background px-2 py-1 text-left font-medium">
+                        {MONTHS[month]}
+                      </th>
+                      {Array.from({ length: 31 }, (_, index) => index + 1).map((day) => {
+                        if (day > daysInMonth(month))
+                          return <td key={day} className="border bg-muted/20" aria-hidden="true" />;
+                        const date = `${yearFilter}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+                        const statuses = statusesForDate(date);
+                        const status = statuses.join(" ");
+                        const title = attendanceTooltip(date);
+                        return (
+                          <td key={day} className="border p-0.5">
+                            <span
+                              title={title}
+                              aria-label={`${date}: ${title}`}
+                              className={`inline-flex min-h-7 min-w-7 items-center justify-center rounded px-1 font-semibold ${status ? (STATUS_STYLES[statuses[0]] ?? "") : "text-muted-foreground"}`}
+                            >
+                              {status}
+                            </span>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Panel>
         </div>
       )}
     </div>

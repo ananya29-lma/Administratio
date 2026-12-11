@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { CalendarDays, CheckCircle2, ChevronLeft, ClipboardCheck, History } from "lucide-react";
+import { CalendarDays, ChevronLeft, ClipboardCheck, History, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
@@ -65,7 +65,7 @@ function formatExamTime(value: unknown) {
 function displayFacultyName(value: unknown) {
   const facultyName = String(value ?? "").trim();
   if (!facultyName) return "—";
-  return facultyName === "Priya Natarajan" ? "Priyanka" : "Shruti";
+  return facultyName === "Priya Natarajan" ? "Priyanka" : facultyName;
 }
 
 type ExamScheduleKey = "theory" | "practical" | "industrialViva";
@@ -83,7 +83,10 @@ function Page() {
   const [editingDate, setEditingDate] = useState<{
     requestId: string;
     schedule: ExamScheduleKey;
-    draft: string;
+    date: string;
+    startTime: string;
+    endTime: string;
+    facultyName: string;
   } | null>(null);
   const automaticScheduleAttempts = useRef(new Map<string, string>());
 
@@ -185,10 +188,6 @@ function Page() {
   const todayIso = toDateString(today);
   const completedExamRows = rows.filter(
     (request) => completedExamDate(request, todayIso) !== undefined,
-  );
-  const completedStudentCount = completedExamRows.reduce(
-    (total, request) => total + Number(request.studentCount ?? 0),
-    0,
   );
   const latestCompletedExamDate = completedExamRows
     .map((request) => completedExamDate(request, todayIso))
@@ -330,63 +329,156 @@ function Page() {
     if (!date && !time) return "—";
     const requestId = String(request.id ?? "");
     const isEditing = editingDate?.requestId === requestId && editingDate.schedule === schedule;
+    const facultyField = schedule === "theory" ? "theoryFacultyName" : "vivaFacultyName";
+    const facultyName = request[facultyField] || availableTheoryFaculty || "";
+    const scheduleLabel =
+      schedule === "theory"
+        ? "Theory"
+        : schedule === "practical"
+          ? "Practical & viva"
+          : "Industrial viva";
     return (
       <div>
         <Popover
           open={isEditing}
           onOpenChange={(open) =>
-            setEditingDate(open && date ? { requestId, schedule, draft: String(date) } : null)
+            setEditingDate(
+              open
+                ? {
+                    requestId,
+                    schedule,
+                    date: String(date ?? ""),
+                    startTime: String(startTime ?? ""),
+                    endTime: String(endTime ?? ""),
+                    facultyName: String(facultyName),
+                  }
+                : null,
+            )
           }
         >
           <PopoverTrigger asChild>
             <Button
               type="button"
               variant="link"
-              className="h-auto justify-start p-0 text-foreground"
-              aria-label={`Edit ${schedule} exam date`}
+              className="h-auto justify-start gap-1 p-0 text-foreground"
+              aria-label={`Edit ${scheduleLabel} exam schedule`}
               onClick={(event) => event.stopPropagation()}
+              onDoubleClick={(event) => event.stopPropagation()}
             >
               {date ? fmtDate(date) : "—"}
+              <Pencil className="h-3 w-3" />
             </Button>
           </PopoverTrigger>
           <PopoverContent
             align="start"
-            className="w-64 space-y-3"
+            className="w-72 space-y-3"
             onClick={(event) => event.stopPropagation()}
+            onDoubleClick={(event) => event.stopPropagation()}
           >
-            <p className="text-sm font-medium">Edit exam date</p>
-            <Input
-              type="date"
-              aria-label="Exam date"
-              value={editingDate?.draft ?? String(date ?? "")}
-              onChange={(event) => {
-                const draft = event.currentTarget.value;
-                setEditingDate((current) => (current ? { ...current, draft } : current));
-              }}
-            />
+            <p className="text-sm font-medium">Edit {scheduleLabel} schedule</p>
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-muted-foreground">Date</label>
+              <Input
+                type="date"
+                aria-label="Exam date"
+                value={editingDate?.date ?? String(date ?? "")}
+                onChange={(event) => {
+                  const draft = event.currentTarget.value;
+                  setEditingDate((current) => (current ? { ...current, date: draft } : current));
+                }}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-muted-foreground">Start time</label>
+                <Input
+                  type="time"
+                  aria-label="Exam start time"
+                  value={editingDate?.startTime ?? String(startTime ?? "")}
+                  onChange={(event) => {
+                    const draft = event.currentTarget.value;
+                    setEditingDate((current) =>
+                      current ? { ...current, startTime: draft } : current,
+                    );
+                  }}
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-muted-foreground">End time</label>
+                <Input
+                  type="time"
+                  aria-label="Exam end time"
+                  value={editingDate?.endTime ?? String(endTime ?? "")}
+                  onChange={(event) => {
+                    const draft = event.currentTarget.value;
+                    setEditingDate((current) =>
+                      current ? { ...current, endTime: draft } : current,
+                    );
+                  }}
+                />
+              </div>
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-muted-foreground">Faculty name</label>
+              <Input
+                type="text"
+                aria-label="Faculty name"
+                value={editingDate?.facultyName ?? String(facultyName)}
+                onChange={(event) => {
+                  const draft = event.currentTarget.value;
+                  setEditingDate((current) =>
+                    current ? { ...current, facultyName: draft } : current,
+                  );
+                }}
+              />
+            </div>
             <div className="flex justify-end gap-2">
               <Button type="button" variant="outline" onClick={() => setEditingDate(null)}>
                 Cancel
               </Button>
               <Button
                 type="button"
-                disabled={!editingDate?.draft}
+                disabled={
+                  !editingDate?.date ||
+                  !editingDate.startTime ||
+                  !editingDate.endTime ||
+                  !editingDate.facultyName.trim() ||
+                  editingDate.endTime <= editingDate.startTime
+                }
                 onClick={() => {
-                  if (!editingDate?.draft) return;
+                  if (
+                    !editingDate?.date ||
+                    !editingDate.startTime ||
+                    !editingDate.endTime ||
+                    !editingDate.facultyName.trim() ||
+                    editingDate.endTime <= editingDate.startTime
+                  )
+                    return;
                   const {
                     requestId: editedRequestId,
                     schedule: editedSchedule,
-                    draft,
+                    date: editedDate,
+                    startTime: editedStartTime,
+                    endTime: editedEndTime,
+                    facultyName: editedFacultyName,
                   } = editingDate;
+                  const editedFacultyField =
+                    editedSchedule === "theory" ? "theoryFacultyName" : "vivaFacultyName";
                   setCollection("examRequests", (current) =>
                     current.map((record) =>
                       String(record.id ?? "") === editedRequestId
-                        ? { ...record, [`${editedSchedule}Date`]: draft }
+                        ? {
+                            ...record,
+                            [`${editedSchedule}Date`]: editedDate,
+                            [`${editedSchedule}Time`]: editedStartTime,
+                            [`${editedSchedule}EndTime`]: editedEndTime,
+                            [editedFacultyField]: editedFacultyName.trim(),
+                          }
                         : record,
                     ),
                   );
                   setEditingDate(null);
-                  toast.success("Examination date updated");
+                  toast.success("Examination schedule updated");
                 }}
               >
                 Save
@@ -395,13 +487,8 @@ function Page() {
           </PopoverContent>
         </Popover>
         {time && <div className="text-xs text-muted-foreground">{time}</div>}
-        {schedule === "practical" && request.vivaFacultyName && (
-          <div className="text-xs text-muted-foreground">
-            {displayFacultyName(request.vivaFacultyName)}
-          </div>
-        )}
-        {availableTheoryFaculty && (
-          <div className="text-xs text-muted-foreground">{availableTheoryFaculty}</div>
+        {facultyName && (
+          <div className="text-xs text-muted-foreground">{displayFacultyName(facultyName)}</div>
         )}
       </div>
     );
@@ -598,17 +685,11 @@ function Page() {
         }
       />
       {showHistory ? (
-        <div className="kpi-compact-grid grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="kpi-compact-grid grid grid-cols-1 gap-4 sm:grid-cols-2">
           <KpiCard
             label="Completed Examinations"
             value={completedExamRows.length}
             icon={ClipboardCheck}
-          />
-          <KpiCard
-            label="Students Examined"
-            value={completedStudentCount}
-            icon={CheckCircle2}
-            tone="green"
           />
           <KpiCard
             label="Latest Completed Exam"
@@ -618,8 +699,7 @@ function Page() {
           />
         </div>
       ) : (
-        <div className="kpi-compact-grid grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <KpiCard label="Total Examinations" value={requests.rows.length} icon={ClipboardCheck} />
+        <div className="kpi-compact-grid grid grid-cols-1 gap-4 sm:grid-cols-2">
           <KpiCard
             label="Total Scheduled Examination"
             value={totalScheduledExamCount}
@@ -637,7 +717,7 @@ function Page() {
         <DataTable
           rows={showHistory ? completedExamRows : rows}
           searchKeys={["id", "subject", "course", "batchLabel"]}
-          {...(showHistory ? {} : { onRowClick: openRequest })}
+          {...(showHistory ? {} : { onRowDoubleClick: openRequest })}
           columns={examColumns}
           pagination={false}
           emptyText={showHistory ? "No completed examinations found." : "No exam requests found."}

@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   COMMITTED_STUDENT_RECORDS_KEY,
   canCompleteInstituteVisit,
+  hasMatchingSavedStudentRecord,
   isRemovedExamDemoRecord,
+  nextUniqueAdmissionNumber,
   persistCommittedStudentRecord,
   readCommittedStudentRecords,
   studentIdForRecord,
@@ -61,6 +63,37 @@ describe("committed student records", () => {
     ];
 
     expect(withoutRemovedExamDemoRecords(records)).toEqual([{ admissionNo: "ADM-2026-0401" }]);
+  });
+
+  it("recognizes saved admissions by application, registration, or admission number", () => {
+    expect(
+      hasMatchingSavedStudentRecord({ regNo: "APP-2026-1017", admissionNo: "ADM-2026-0401" }, [
+        { applicationNumber: "APP-2026-1017", admissionNumber: "ADM-2026-0401" },
+      ]),
+    ).toBe(true);
+    expect(
+      hasMatchingSavedStudentRecord({ regNo: "APP-2026-1018", admissionNo: "ADM-2026-0402" }, [
+        { applicationNumber: "APP-2026-1017", admissionNumber: "ADM-2026-0401" },
+      ]),
+    ).toBe(false);
+    expect(hasMatchingSavedStudentRecord({ name: "Student One" }, [])).toBe(false);
+  });
+
+  it("generates a unique sequential admission number for the configured year and prefix", () => {
+    expect(
+      nextUniqueAdmissionNumber(
+        [
+          { admissionNo: "ADM-2026-0401" },
+          { admissionNumber: "ADM-2026-0403" },
+          { admissionNo: "ADM-2025-0999" },
+        ],
+        "ADM",
+        "2026",
+      ),
+    ).toBe("ADM-2026-0404");
+    expect(nextUniqueAdmissionNumber([{ admissionNumber: "STU-2026-0001" }], "ADM", 2026)).toBe(
+      "ADM-2026-0001",
+    );
   });
 
   it("allows visit completion only after a visit, signed agreement, and issued handbook", () => {
@@ -136,6 +169,24 @@ describe("committed student records", () => {
     };
 
     expect(upsertCommittedStudentRecord([first], updated)).toEqual([updated]);
+    expect(
+      upsertCommittedStudentRecord(
+        [{ admissionNo: "ADM-1", regNo: "APP-1", name: "Student One" }],
+        {
+          admissionNumber: "ADM-1",
+          applicationNumber: "APP-1",
+          name: "Updated Student",
+        },
+      ),
+    ).toEqual([
+      {
+        admissionNo: "ADM-1",
+        regNo: "APP-1",
+        name: "Updated Student",
+        admissionNumber: "ADM-1",
+        applicationNumber: "APP-1",
+      },
+    ]);
   });
 
   it("persists and reloads the committed student snapshot", () => {
